@@ -1,0 +1,886 @@
+Tripletex Competition Spec (LLM-Friendly)
+1. Goal
+
+Build an AI agent that completes accounting tasks in Tripletex.
+
+For each submission:
+
+The platform creates a fresh Tripletex sandbox account
+
+The platform sends your agent a task at your /solve endpoint
+
+Your agent reads the task prompt, optionally reads attached files, and performs the required actions through the Tripletex API
+
+The platform checks the resulting state in Tripletex
+
+Your submission is scored on:
+
+correctness
+
+efficiency
+
+You always start from a new empty account for each submission.
+
+2. High-Level Flow
+Competition flow
+
+You submit an HTTPS endpoint URL
+
+The platform provisions a fresh Tripletex account
+
+The platform sends a POST request to /solve
+
+Your agent:
+
+reads the prompt
+
+decodes and reads any attached files
+
+calls the Tripletex API through the provided proxy
+
+completes the requested accounting task
+
+Your agent returns:
+
+{"status": "completed"}
+
+The platform verifies the result field-by-field
+
+Your score is updated
+
+3. Core Facts
+Task system
+
+30 task types
+
+56 variants per task
+
+7 languages
+
+8 datasets
+
+Prompts may be in:
+
+Norwegian Bokmål (nb)
+
+English (en)
+
+Spanish (es)
+
+Portuguese (pt)
+
+Nynorsk (nn)
+
+German (de)
+
+French (fr)
+
+Time limit
+
+Maximum runtime per submission: 300 seconds / 5 minutes
+
+Files
+
+Some tasks include file attachments
+
+Supported examples:
+
+PDF
+
+PNG
+
+images
+
+Your agent may need to extract relevant information from these files
+
+API
+
+API type: Tripletex v2 REST API
+
+In competition, API access is via an authenticated proxy
+
+You must use the base_url provided in the request
+
+Scoring
+
+Field-by-field correctness checks
+
+Efficiency bonus for perfect solutions
+
+Best score per task is kept
+
+Score range:
+
+minimum: 0.0
+
+maximum: 6.0
+
+4. What Your Agent Must Implement
+
+Your service must expose one HTTPS endpoint:
+
+POST /solve
+Request format
+{
+  "prompt": "Opprett en ansatt med navn Ola Nordmann, ola@example.org. Han skal være kontoadministrator.",
+  "files": [
+    {
+      "filename": "faktura.pdf",
+      "content_base64": "JVBERi0xLjQg...",
+      "mime_type": "application/pdf"
+    }
+  ],
+  "tripletex_credentials": {
+    "base_url": "https://tx-proxy.ainm.no/v2",
+    "session_token": "abc123..."
+  }
+}
+Request fields
+prompt
+
+Type: string
+
+Natural-language task description
+
+Can be in any of the 7 supported languages
+
+files
+
+Type: array
+
+May be empty
+
+Contains attachments your agent may need to read
+
+Each file object contains:
+
+filename: original filename
+
+content_base64: base64-encoded content
+
+mime_type: MIME type, for example:
+
+application/pdf
+
+image/png
+
+tripletex_credentials
+
+Contains credentials for API access.
+
+base_url: Tripletex proxy URL to use for all API calls
+
+session_token: password for Basic Auth
+
+5. Required Response
+
+When the task is finished, your endpoint must return:
+
+{"status": "completed"}
+Response requirements
+
+HTTP status code must be 200
+
+Response body must be valid JSON
+
+Response must be returned within 5 minutes
+
+6. Authentication
+
+Authenticate to Tripletex API with Basic Auth.
+
+Username: "0"
+
+Password: session_token
+
+Example
+import requests
+
+response = requests.get(
+    f"{base_url}/employee",
+    auth=("0", session_token),
+    params={"fields": "id,firstName,lastName,email"}
+)
+Important
+
+Do not use a normal Tripletex base URL during competition.
+
+Use:
+
+tripletex_credentials.base_url
+
+for all Tripletex API calls.
+
+7. Optional Authentication for Your Endpoint
+
+If you configured an API key when submitting your endpoint, the platform will include:
+
+Authorization: Bearer <your-api-key>
+
+Use this only to protect your own /solve endpoint.
+
+This is separate from Tripletex API authentication.
+
+8. Common Tripletex Endpoints
+
+These standard Tripletex v2 endpoints are available through the proxy.
+
+Endpoint	Methods	Purpose
+/employee	GET, POST, PUT	Manage employees
+/customer	GET, POST, PUT	Manage customers
+/product	GET, POST	Manage products
+/invoice	GET, POST	Create/query invoices
+/order	GET, POST	Manage orders
+/travelExpense	GET, POST, PUT, DELETE	Manage travel expenses
+/project	GET, POST	Manage projects
+/department	GET, POST	Manage departments
+/ledger/account	GET	Query chart of accounts
+/ledger/posting	GET	Query ledger postings
+/ledger/voucher	GET, POST, DELETE	Manage vouchers
+9. Tripletex API Behavior
+Field selection
+
+Use fields to limit returned data:
+
+?fields=id,firstName,lastName,email
+
+You can also use:
+
+?fields=*
+
+to inspect all available fields.
+
+Pagination
+
+Use:
+
+from
+
+count
+
+Example:
+
+?from=0&count=100
+POST and PUT
+
+Send JSON bodies
+
+DELETE
+
+Use ID in URL path
+
+Example:
+
+DELETE /employee/123
+List response format
+
+Collection responses are wrapped like this:
+
+{
+  "fullResultSize": 12,
+  "values": [...]
+}
+
+Single-resource responses usually contain:
+
+{
+  "value": {...}
+}
+10. Types of Tasks
+
+Your agent may receive tasks involving:
+
+Employees
+
+create employees
+
+assign roles
+
+update contact info
+
+Customers and products
+
+create customers
+
+create products
+
+Invoicing
+
+create invoices
+
+register payments
+
+issue credit notes
+
+Travel expenses
+
+create travel expense reports
+
+delete travel expense reports
+
+Projects
+
+create projects
+
+link projects to customers
+
+Corrections
+
+reverse or delete incorrect entries
+
+Departments
+
+create departments
+
+enable relevant accounting modules
+
+Tasks range from:
+
+simple one-call tasks
+to
+
+multi-step workflows requiring several linked resources
+
+11. Common Task Patterns
+Pattern	Example	Typical API flow
+Create single entity	“Create employee Ola Nordmann”	POST /employee
+Create with linking	“Create invoice for customer”	GET /customer -> POST /order -> POST /invoice
+Modify existing	“Add phone to contact”	GET /customer -> PUT /customer/{id}
+Delete/reverse	“Delete travel expense”	GET /travelExpense -> DELETE /travelExpense/{id}
+Multi-step setup	“Register payment”	POST /customer -> POST /invoice -> POST /payment
+12. Minimal Solver Logic
+
+A good agent should do the following:
+
+Parse the prompt
+
+Identify:
+
+task type
+
+target entities
+
+field values
+
+relationships between objects
+
+Decode and inspect files if present
+
+Plan required Tripletex API calls
+
+Execute calls in correct order
+
+Verify results
+
+Return {"status": "completed"}
+
+13. Recommended Agent Strategy
+Step 1: Parse the prompt
+
+Extract:
+
+action type
+
+entity type
+
+names
+
+emails
+
+dates
+
+amounts
+
+links between objects
+
+requested roles/statuses
+
+Step 2: Process files
+
+If files is non-empty:
+
+base64 decode each file
+
+determine parsing strategy from mime_type
+
+extract structured data needed for the task
+
+Step 3: Plan API workflow
+
+Before making calls, determine:
+
+which entities must exist
+
+whether prerequisites must be created first
+
+whether the task is create/update/delete/reverse
+
+Step 4: Execute API calls
+
+Use only the provided base_url and session_token.
+
+Step 5: Verify
+
+After writing data, confirm:
+
+the entity exists
+
+relevant fields match what the task requested
+
+Step 6: Finish
+
+Return:
+
+{"status": "completed"}
+14. Efficiency Matters
+
+Efficiency only affects score if correctness is perfect.
+
+To maximize score:
+
+fully understand the task before calling APIs
+
+avoid unnecessary GET requests
+
+avoid 4xx trial-and-error
+
+reuse IDs from successful create responses
+
+make the minimum number of calls needed
+
+use Tripletex error messages to correct mistakes in one retry if possible
+
+Good practices
+
+parse first, call later
+
+do not search broadly if you already know the ID
+
+do not repeatedly retry invalid payloads
+
+verify only what is necessary
+
+15. Scoring Model
+15.1 Correctness
+
+The platform checks the final Tripletex state against expected values.
+
+Example “create employee” checks:
+
+Check	Points
+Employee found	2
+Correct first name	1
+Correct last name	1
+Correct email	1
+Administrator role assigned	5
+
+Correctness is normalized:
+
+correctness = points_earned / max_points
+
+Example:
+
+8 / 10 = 0.8
+15.2 Tier multiplier
+
+Each task has a difficulty tier.
+
+Tier	Multiplier
+Tier 1	×1
+Tier 2	×2
+Tier 3	×3
+
+Base score:
+
+base_score = correctness × tier_multiplier
+
+Examples:
+
+perfect Tier 1: 1.0 × 1 = 1.0
+
+perfect Tier 2: 1.0 × 2 = 2.0
+
+perfect Tier 3: 1.0 × 3 = 3.0
+
+15.3 Efficiency bonus
+
+Only applies when:
+
+correctness == 1.0
+
+Bonus depends on two factors:
+
+1. Call efficiency
+
+How many API calls your agent used versus the best known solution.
+
+fewer calls = better bonus
+
+2. Error cleanliness
+
+How many API calls returned 4xx errors.
+
+fewer 4xx errors = better bonus
+
+Example outcomes for a Tier 2 task
+Scenario	Score
+Failed all checks	0.0
+80% checks passed	1.6
+Perfect, but many errors and extra calls	~2.1
+Perfect, efficient, a few errors	~2.6
+Perfect, best-in-class efficiency, zero errors	4.0
+
+Maximum total score is up to 6.0 for perfect Tier 3 with best efficiency.
+
+16. Best Score Policy
+
+For each task type:
+
+only your best historical score counts
+
+bad runs do not reduce previous good scores
+
+you can always improve by submitting again
+
+This means:
+
+one strong solution is enough to lock in a score
+
+improvements overwrite weaker past results
+
+each of the 30 tasks is tracked independently
+
+17. Leaderboard
+
+Total leaderboard score:
+
+sum(best_score_for_each_task_type)
+
+So the best overall strategy is:
+
+solve many different task types
+
+improve efficiency on each one
+
+18. Task Assignment
+
+Each submission gets one task.
+
+Task selection is weighted toward tasks you have attempted less often.
+
+Over time, you should encounter all task types.
+
+Tier schedule
+
+Tier 1: available from competition start
+
+Tier 2: opens early Friday
+
+Tier 3: opens early Saturday
+
+Variant structure
+
+Each task has:
+
+7 languages × 8 datasets = 56 variants
+
+So prompts will often differ even when the underlying task type is the same.
+
+19. Rate Limits
+Limit	Verified teams	Unverified teams
+Concurrent submissions	3	1
+Per task per day	4	2
+20. Common Errors and Fixes
+Error	Cause	Fix
+401 Unauthorized	Wrong auth format	Use Basic Auth with username 0 and password session_token
+404 Not Found	Wrong endpoint path	Check endpoint path carefully
+422 Validation Error	Missing or invalid fields	Read response body and fix required fields
+Empty values array	Search found nothing	Broaden or correct search parameters
+Timeout	Too many calls or slow reasoning	Reduce unnecessary API calls and retries
+21. Important Practical Notes
+
+Competition accounts start empty
+
+You may need to create prerequisites before the main object
+
+Some tasks require enabling modules first
+
+UTF-8 / Norwegian characters (æ, ø, å) are supported
+
+Proxy API calls are logged for debugging in the submissions view
+
+Your agent should support all 7 prompt languages, not only Norwegian
+
+22. Minimal FastAPI Example
+import base64
+from pathlib import Path
+
+import requests
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+app = FastAPI()
+
+@app.post("/solve")
+async def solve(request: Request):
+    body = await request.json()
+    prompt = body["prompt"]
+    files = body.get("files", [])
+    creds = body["tripletex_credentials"]
+
+    base_url = creds["base_url"]
+    token = creds["session_token"]
+    auth = ("0", token)
+
+    for f in files:
+        data = base64.b64decode(f["content_base64"])
+        Path(f["filename"]).write_bytes(data)
+
+    # TODO:
+    # 1. Parse prompt
+    # 2. Parse files if needed
+    # 3. Call Tripletex API
+    # 4. Verify results
+
+    return JSONResponse({"status": "completed"})
+Run locally
+pip install fastapi uvicorn requests
+uvicorn main:app --host 0.0.0.0 --port 8000
+Expose over HTTPS
+npx cloudflared tunnel --url http://localhost:8000
+23. API Examples
+List employees
+resp = requests.get(
+    f"{base_url}/employee",
+    auth=auth,
+    params={"fields": "id,firstName,lastName,email"}
+)
+employees = resp.json()["values"]
+Create a customer
+resp = requests.post(
+    f"{base_url}/customer",
+    auth=auth,
+    json={
+        "name": "Acme AS",
+        "email": "post@acme.no",
+        "isCustomer": True
+    }
+)
+customer_id = resp.json()["value"]["id"]
+Create an invoice
+today = "2026-03-03"
+resp = requests.post(
+    f"{base_url}/invoice",
+    auth=auth,
+    json={
+        "invoiceDate": today,
+        "invoiceDueDate": today,
+        "customer": {"id": customer_id},
+        "orders": [{"id": order_id}]
+    }
+)
+Search for a customer
+resp = requests.get(
+    f"{base_url}/customer",
+    auth=auth,
+    params={
+        "name": "Acme",
+        "fields": "id,name,email",
+        "count": 10
+    }
+)
+matches = resp.json()["values"]
+24. Sandbox Environment
+
+The sandbox is for exploration and debugging before competition submissions.
+
+How to get it
+
+Go to the Tripletex submission page
+
+Click Get Sandbox Account
+
+The sandbox is provisioned immediately
+
+You receive:
+
+Tripletex UI URL
+
+API base URL
+
+session token
+
+Sandbox login
+
+Web UI:
+
+https://kkpqfuj-amager.tripletex.dev
+
+Login flow:
+
+Enter the email shown on your sandbox card
+
+Click Forgot password
+
+Set up your Visma Connect account
+
+Log in
+
+Once Visma Connect is set up, the same credentials work for all Tripletex test accounts.
+
+Direct sandbox API example
+import requests
+
+BASE_URL = "https://kkpqfuj-amager.tripletex.dev/v2"
+SESSION_TOKEN = "your-session-token-here"
+
+response = requests.get(
+    f"{BASE_URL}/employee",
+    auth=("0", SESSION_TOKEN),
+    params={"fields": "id,firstName,lastName,email"}
+)
+print(response.json())
+curl example
+curl -u "0:your-session-token-here" \
+  "https://kkpqfuj-amager.tripletex.dev/v2/employee?fields=id,firstName,lastName"
+25. Sandbox vs Competition
+Aspect	Sandbox	Competition
+Account	Persistent	Fresh account per submission
+API access	Direct Tripletex API	Proxy URL
+Data	Accumulates over time	Starts empty
+Scoring	None	Automated scoring
+Sandbox tips
+
+Create data manually in UI, then inspect via API
+
+Rehearse typical workflows:
+
+employees
+
+customers
+
+products
+
+invoices
+
+Learn how entities reference each other
+
+Sandbox token expires March 31, 2026
+
+Each team gets one sandbox account shared by all team members
+
+26. Best Practices for an LLM Agent
+Prompt understanding
+
+Your agent should convert natural language into a structured task plan.
+
+Suggested internal representation:
+
+{
+  "task_type": "create_employee",
+  "language": "nb",
+  "entities_to_create": [
+    {
+      "type": "employee",
+      "first_name": "Ola",
+      "last_name": "Nordmann",
+      "email": "ola@example.org",
+      "role": "account_administrator"
+    }
+  ],
+  "entities_to_update": [],
+  "entities_to_delete": [],
+  "required_links": [],
+  "required_modules": [],
+  "verification_targets": [
+    "employee exists",
+    "email correct",
+    "role assigned"
+  ]
+}
+Reasoning strategy
+
+Before making API calls, the model should answer:
+
+What is being asked?
+
+Which objects are involved?
+
+Do prerequisites need to be created first?
+
+Which endpoint sequence is required?
+
+What fields are mandatory?
+
+What final state will the grader check?
+
+Execution strategy
+
+prefer deterministic planning over exploratory retries
+
+search narrowly
+
+use returned IDs immediately
+
+verify only key outputs
+
+27. Condensed Rules for the Agent
+
+An LLM implementing this challenge should follow these rules:
+
+Accept POST /solve
+
+Read:
+
+prompt
+
+files
+
+tripletex_credentials.base_url
+
+tripletex_credentials.session_token
+
+Use Basic Auth:
+
+username = "0"
+
+password = session_token
+
+Use only the provided base_url
+
+Decode and process files if relevant
+
+Complete the requested task in Tripletex
+
+Finish within 300 seconds
+
+Return HTTP 200 with:
+
+{"status": "completed"}
+28. Common Failure Modes for LLM Agents
+
+These are typical agent mistakes to avoid:
+
+assuming account state from previous runs
+
+using the wrong base URL
+
+using Bearer token instead of Basic Auth for Tripletex
+
+forgetting the username must be "0"
+
+failing to create prerequisites
+
+making too many exploratory GET calls
+
+ignoring attached files
+
+stopping after partial completion
+
+not supporting non-Norwegian prompts
+
+not verifying whether created objects actually match requested fields
+
+29. One-Paragraph Summary
+
+The Tripletex challenge requires an AI agent to expose a single HTTPS /solve endpoint that receives a multilingual accounting task, optional attached files, and Tripletex proxy credentials. The agent must interpret the task, optionally extract data from files, execute the correct Tripletex v2 API calls using Basic Auth (username="0", password=session_token) through the provided base_url, and return {"status":"completed"} within 5 minutes. Each submission runs in a fresh empty account. Scoring is based on field-by-field correctness, multiplied by task tier, with an additional efficiency bonus for perfect solutions that use few API calls and produce few or no 4xx errors.

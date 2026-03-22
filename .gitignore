@@ -1,0 +1,40 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python caches and tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# IDE and editor files
+.idea/
+.vscode/
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+
+# Runtime logs and generated local artifacts
+logs/
+*.log
+*.out
+*.err
+latest_failed_prompt.txt
+sandbox_output.txt
+
+# Large local datasets
+NorgesGruppen_image_classification/data/
+NorgesGruppen_image_classification/src/NM_NGD_coco_dataset/

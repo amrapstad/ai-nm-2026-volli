@@ -1,0 +1,50 @@
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ─── Virtual environments ─────────────────────────────────────────────────────
+venv/
+.venv/
+env/
+.env
+Astar_Island/AI/venv/
+
+# ─── Model weights ────────────────────────────────────────────────────────────
+# Keep prod weights (deployed model) but ignore test/LOO folds (large, reproducible)
+Astar_Island/AI/weights/test/
+Astar_Island/AI/weights/test/loo/
+# Archive weights (old experiments, not needed)
+Astar_Island/AI/archive/
+
+# ─── Training data ────────────────────────────────────────────────────────────
+# Raw round data is fetched at runtime — do not commit
+Astar_Island/AI/data/raw/
+
+# ─── Logs ─────────────────────────────────────────────────────────────────────
+Astar_Island/AI/logs/
+*.log
+nohup.out
+
+# ─── Test results ─────────────────────────────────────────────────────────────
+Astar_Island/AI/tests/results/
+
+# ─── IDE / OS ─────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.DS_Store
+Thumbs.db
+
+# ─── Jupyter ──────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ─── NorgesGruppen image classification ───────────────────────────────────────
+NorgesGruppen_image_classification/data/
+NorgesGruppen_image_classification/outputs/
